@@ -32,17 +32,8 @@ a { color: #0b62c4; }
 footer { margin-top: 2rem; color: #888; font-size: .85rem; }
 """
 
-TEXT_PAGE = """<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<style>pre {{ white-space: pre-wrap; word-wrap: break-word; }}</style>
-</head>
-<body><pre>{text}</pre></body>
-</html>
-"""
+# Read by AI assistants: no styling at all, only <pre> so line breaks survive.
+TEXT_PAGE = "<pre>{text}</pre>\n"
 
 
 def load_site():
@@ -113,8 +104,7 @@ def main():
     for it in items:
         url, src = it["url"], ROOT / it["file"]
         if src.suffix in TEXT_SUFFIXES:
-            write(f"{url}/index.html", TEXT_PAGE.format(
-                title=html.escape(it["title"]), text=html.escape(src.read_text(encoding="utf-8"))))
+            write(f"{url}/index.html", TEXT_PAGE.format(text=html.escape(src.read_text(encoding="utf-8"))))
         else:
             raw = url + src.suffix
             (OUT / raw).parent.mkdir(parents=True, exist_ok=True)
