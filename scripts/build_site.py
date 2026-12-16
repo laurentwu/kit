@@ -4,8 +4,8 @@
 Every item is published at the URL written in site.json, not at its file
 path, so files in the repository can move without breaking public links:
 
-    <url>/          page (text files get a copy button)
-    <url><suffix>   the file itself, e.g. prompts/auto-backup.md
+    <url>/          text files: just the text and a copy button;
+                    other files: a download link to <url><suffix>
     <section>/      list of the section's items
 """
 import html
@@ -86,7 +86,7 @@ def footer():
     return "<footer>本地预览</footer>"
 
 
-def page(title, body, script=""):
+def page(title, body, script="", show_footer=True):
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -97,7 +97,7 @@ def page(title, body, script=""):
 </head>
 <body>
 {body}
-{footer()}
+{footer() if show_footer else ""}
 {f"<script>{script}</script>" if script else ""}
 </body>
 </html>
@@ -111,10 +111,8 @@ def write(rel, text):
 
 
 def card(it, prefix):
-    raw = it["url"] + Path(it["file"]).suffix
     return (f'<div class="item"><h3><a href="{prefix}{it["url"]}/">{html.escape(it["title"])}</a></h3>'
-            f'<p>{html.escape(it["description"])}</p>'
-            f'<p><a href="{prefix}{it["url"]}/">打开</a> · <a href="{prefix}{raw}">原文件</a></p></div>')
+            f'<p>{html.escape(it["description"])}</p></div>')
 
 
 def main():
@@ -125,23 +123,19 @@ def main():
     index = []
     for it in items:
         url, src = it["url"], ROOT / it["file"]
-        raw = url + src.suffix
-        up = "../" * len(url.split("/"))
-        (OUT / raw).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, OUT / raw)
-
-        name = raw.rsplit("/", 1)[-1]
-        head = (f'<p><a href="{up}">全部</a> / <a href="{up}{url.split("/")[0]}/">'
-                f'{html.escape(sections[url.split("/")[0]])}</a></p>\n'
-                f'<h1>{html.escape(it["title"])}</h1>\n<p>{html.escape(it["description"])}</p>\n')
         if src.suffix in TEXT_SUFFIXES:
-            body = (head + f'<p><button id="copy">复制全文</button> · <a href="../{name}">原文件</a></p>\n'
+            body = (f'<p><button id="copy">复制全文</button></p>\n'
                     f'<pre id="content">{html.escape(src.read_text(encoding="utf-8"))}</pre>')
-            write(f"{url}/index.html", page(it["title"], body, COPY_JS))
+            write(f"{url}/index.html", page(it["title"], body, COPY_JS, show_footer=False))
         else:
-            body = head + f'<p><a href="../{name}" download>下载 {html.escape(name)}</a></p>'
+            raw = url + src.suffix
+            (OUT / raw).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, OUT / raw)
+            name = raw.rsplit("/", 1)[-1]
+            body = (f'<h1>{html.escape(it["title"])}</h1>\n<p>{html.escape(it["description"])}</p>\n'
+                    f'<p><a href="../{name}" download>下载 {html.escape(name)}</a></p>')
             write(f"{url}/index.html", page(it["title"], body))
-        index.append({"url": f"{url}/", "file": raw, "title": it["title"], "description": it["description"]})
+        index.append({"url": f"{url}/", "title": it["title"], "description": it["description"]})
 
     home = ["<h1>kit</h1>\n<p>我视频里开源的提示词和其他资料。</p>"]
     for sec, label in sections.items():
