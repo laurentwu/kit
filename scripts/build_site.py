@@ -4,7 +4,7 @@
 Every item is published at the URL written in site.json, not at its file
 path, so files in the repository can move without breaking public links:
 
-    <url>/          text files: just the text and a copy button;
+    <url>/          text files: only the text itself;
                     other files: a download link to <url><suffix>
     <section>/      list of the section's items
 """
@@ -29,29 +29,19 @@ a { color: #0b62c4; }
 .item { border: 1px solid #ddd; border-radius: 8px; padding: .8rem 1rem; margin: 1rem 0; }
 .item h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
 .item p { margin: .2rem 0; }
-pre { white-space: pre-wrap; word-break: break-word; background: #f6f8fa;
-      border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
-button { font-size: 1rem; padding: .5rem 1.2rem; cursor: pointer; }
 footer { margin-top: 2rem; color: #888; font-size: .85rem; }
 """
 
-COPY_JS = """
-const btn = document.getElementById('copy');
-btn.addEventListener('click', async () => {
-  const box = document.getElementById('content');
-  try {
-    await navigator.clipboard.writeText(box.textContent);
-    btn.textContent = '已复制';
-  } catch (e) {
-    const range = document.createRange();
-    range.selectNodeContents(box);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    btn.textContent = '已选中，请按 Ctrl+C 复制';
-  }
-  setTimeout(() => { btn.textContent = '复制全文'; }, 3000);
-});
+TEXT_PAGE = """<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<style>pre {{ white-space: pre-wrap; word-wrap: break-word; }}</style>
+</head>
+<body><pre>{text}</pre></body>
+</html>
 """
 
 
@@ -86,7 +76,7 @@ def footer():
     return "<footer>本地预览</footer>"
 
 
-def page(title, body, script="", show_footer=True):
+def page(title, body):
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -97,8 +87,7 @@ def page(title, body, script="", show_footer=True):
 </head>
 <body>
 {body}
-{footer() if show_footer else ""}
-{f"<script>{script}</script>" if script else ""}
+{footer()}
 </body>
 </html>
 """
@@ -124,9 +113,8 @@ def main():
     for it in items:
         url, src = it["url"], ROOT / it["file"]
         if src.suffix in TEXT_SUFFIXES:
-            body = (f'<p><button id="copy">复制全文</button></p>\n'
-                    f'<pre id="content">{html.escape(src.read_text(encoding="utf-8"))}</pre>')
-            write(f"{url}/index.html", page(it["title"], body, COPY_JS, show_footer=False))
+            write(f"{url}/index.html", TEXT_PAGE.format(
+                title=html.escape(it["title"]), text=html.escape(src.read_text(encoding="utf-8"))))
         else:
             raw = url + src.suffix
             (OUT / raw).parent.mkdir(parents=True, exist_ok=True)
