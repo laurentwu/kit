@@ -1,0 +1,10 @@
+{
+  "prompts": [
+    {
+      "id": "auto-backup",
+      "title": "帮我搭一套自动备份",
+      "description": "交给 AI 助手，让它用 restic 在你的电脑上搭加密自动备份：先问清楚再动手，做完实测能恢复。",
+      "file": "prompts/auto-backup.md"
+    }
+  ]
+}
