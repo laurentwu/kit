@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Build the GitHub Pages site from site.json.
 
-Every item is published at the URL written in site.json, not at its file
-path, so files in the repository can move without breaking public links:
-
-    <url>/          text files: only the text itself;
-                    other files: a download link to <url><suffix>
-    <section>/      list of the section's items
+Every item is copied unchanged to the URL written in site.json, not to its
+file path, so files in the repository can move without breaking public links.
+For example, url "prompts/auto-backup.md" is served at /kit/prompts/auto-backup.md.
+The home page and each section page list the items.
 """
 import html
 import json
@@ -19,8 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "_site"
 SEGMENT = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-URL_RE = re.compile(rf"^{SEGMENT}(?:/{SEGMENT})+$")
-TEXT_SUFFIXES = {".md", ".txt"}
+URL_RE = re.compile(rf"^{SEGMENT}(?:/{SEGMENT})+\.[a-z0-9]+$")
 
 STYLE = """
 body { max-width: 52rem; margin: 2rem auto; padding: 0 1rem;
@@ -31,9 +28,6 @@ a { color: #0b62c4; }
 .item p { margin: .2rem 0; }
 footer { margin-top: 2rem; color: #888; font-size: .85rem; }
 """
-
-# Read by AI assistants: no styling at all, only <pre> so line breaks survive.
-TEXT_PAGE = "<pre>{text}</pre>\n"
 
 
 def load_site():
@@ -46,7 +40,7 @@ def load_site():
             if not it.get(key):
                 errors.append(f"{url or it}: missing {key}")
         if not URL_RE.match(url):
-            errors.append(f"bad url {url!r}: use <section>/<name>, lowercase letters, digits and hyphens")
+            errors.append(f"bad url {url!r}: use <section>/<name>.<ext>, lowercase letters, digits and hyphens")
         elif url.split("/")[0] not in sections:
             errors.append(f"{url}: section {url.split('/')[0]!r} is not listed in sections")
         if url in seen:
@@ -91,7 +85,7 @@ def write(rel, text):
 
 
 def card(it, prefix):
-    return (f'<div class="item"><h3><a href="{prefix}{it["url"]}/">{html.escape(it["title"])}</a></h3>'
+    return (f'<div class="item"><h3><a href="{prefix}{it["url"]}">{html.escape(it["title"])}</a></h3>'
             f'<p>{html.escape(it["description"])}</p></div>')
 
 
@@ -100,20 +94,9 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
 
-    index = []
     for it in items:
-        url, src = it["url"], ROOT / it["file"]
-        if src.suffix in TEXT_SUFFIXES:
-            write(f"{url}/index.html", TEXT_PAGE.format(text=html.escape(src.read_text(encoding="utf-8"))))
-        else:
-            raw = url + src.suffix
-            (OUT / raw).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, OUT / raw)
-            name = raw.rsplit("/", 1)[-1]
-            body = (f'<h1>{html.escape(it["title"])}</h1>\n<p>{html.escape(it["description"])}</p>\n'
-                    f'<p><a href="../{name}" download>下载 {html.escape(name)}</a></p>')
-            write(f"{url}/index.html", page(it["title"], body))
-        index.append({"url": f"{url}/", "title": it["title"], "description": it["description"]})
+        (OUT / it["url"]).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / it["file"], OUT / it["url"])
 
     home = ["<h1>kit</h1>\n<p>我视频里开源的提示词和其他资料。</p>"]
     for sec, label in sections.items():
@@ -125,7 +108,9 @@ def main():
         write(f"{sec}/index.html", page(label, f'<p><a href="../">全部</a></p>\n<h1>{html.escape(label)}</h1>\n'
                                          + "\n".join(card(it, "../") for it in mine)))
     write("index.html", page("kit", "\n".join(home)))
-    write("site.json", json.dumps({"items": index}, ensure_ascii=False, indent=2) + "\n")
+    write("site.json", json.dumps(
+        {"items": [{k: it[k] for k in ("url", "title", "description")} for it in items]},
+        ensure_ascii=False, indent=2) + "\n")
     print(f"built {len(items)} item(s) into {OUT}")
 
 
